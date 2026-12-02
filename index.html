@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>排练站位核对图 · 最近一对 (3,3) 与 (3.4,3.2)，间距 0.4472</title>
+<meta name="description" content="七个站位：0,0 / 6,1 / 1,5 / 7,6 / 3,3 / 3.4,3.2 / 8,2。最近的一对是 (3,3) 与 (3.4,3.2)，横差 0.4、竖差 0.2，距离 0.4472；下一近的 (6,1)-(8,2) 为 2.2361，(1,5)-(3,3) 为 2.8284。实心两点之间只连一条短线，长度标 0.4472。">
+<style>
+  :root{
+    --ink:#1b2430; --muted:#5b6675; --faint:#8a94a6;
+    --line:#d9dee7; --paper:#f4f2ec; --card:#ffffff;
+    --floor:#ece2cb; --floor-ink:#7a6c48;
+    --solid:#14181f; --hollow:#1d4ed8; --neutral:#64748b;
+    --red:#d23b27; --red-dark:#a82a1b;
+    --teal:#0d9488; --ok:#15803d; --ok-bg:#e9f7ee;
+    --bad:#b91c1c; --bad-bg:#fdecec;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--sans); line-height:1.65;
+    background-image:radial-gradient(circle at 12% -10%, rgba(29,78,216,.05), transparent 42%),
+                     radial-gradient(circle at 95% 0%, rgba(210,59,39,.05), transparent 40%);
+  }
+  .page{max-width:1240px; margin:0 auto; padding:30px 22px 56px; position:relative;}
+  .page-header{margin-bottom:22px;}
+  .eyebrow{
+    margin:0 0 8px; font-size:12.5px; font-weight:700; letter-spacing:.18em;
+    color:var(--hollow); text-transform:uppercase;
+  }
+  h1{margin:0 0 10px; font-size:clamp(21px,3.1vw,31px); line-height:1.3; letter-spacing:.01em;}
+  .lede{margin:0; max-width:980px; color:var(--muted); font-size:14.5px;}
+  .lede strong{color:var(--ink); font-family:var(--mono); font-weight:700;}
+  .lede .short{color:var(--solid);}
+  .lede .far{color:var(--hollow);}
+
+  .layout{display:grid; gap:20px; grid-template-columns:minmax(0,1fr); align-items:start;}
+  @media (min-width:1080px){
+    .layout{grid-template-columns:minmax(0,1fr) 392px;}
+  }
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    box-shadow:0 1px 2px rgba(20,30,50,.05), 0 10px 28px -14px rgba(20,30,50,.18);
+    padding:18px 20px 20px;
+  }
+  .card-head{display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px;}
+  .card-head h2,.panel h2,.notes h2{margin:0; font-size:17px; letter-spacing:.02em;}
+  .tag{font-size:12px; font-weight:700; color:var(--muted); background:#f1f4f9; border:1px solid #e3e8f0; border-radius:999px; padding:2px 11px; white-space:nowrap;}
+
+  .svg-wrap{border:1px solid #edf0f5; border-radius:12px; background:#fff; padding:6px; overflow:hidden;}
+  #stage-svg{display:block; width:100%; height:auto;}
+  .mono{font-family:var(--mono);}
+  .table-note{margin:6px 2px 0; color:var(--muted); font-size:12.3px; line-height:1.7;}
+
+  /* ---- SVG 文本与图元样式 ---- */
+  .grid-line{stroke:#e9edf3; stroke-width:1;}
+  .field-fill{fill:#fbfcfd;}
+  .field-edge{fill:none; stroke:#cbd5e1; stroke-width:1.4;}
+  .axis-note{font-family:var(--mono); font-size:12px; font-weight:700; fill:var(--faint);}
+  .coord{font-family:var(--mono); font-size:12px; font-weight:600; fill:#475569;
+         paint-order:stroke; stroke:#fff; stroke-width:3.6px; stroke-linejoin:round;}
+  .coord-solid{fill:var(--solid);}
+  .coord-hollow{fill:var(--hollow);}
+  .stance{vector-effect:non-scaling-stroke;}
+  .stance.solid{fill:var(--solid); stroke:#ffffff; stroke-width:2;}
+  .stance.hollow{fill:#ffffff; stroke:var(--hollow); stroke-width:2.4;}
+  .gap-link{stroke:var(--solid); stroke-width:3; stroke-linecap:round; vector-effect:non-scaling-stroke;}
+  .gap-length{font-family:var(--mono); font-size:15px; font-weight:800; fill:var(--solid);
+              paint-order:stroke; stroke:#fff; stroke-width:4.6px; stroke-linejoin:round;}
+  .corner-chip{fill:#ffffff; stroke:var(--solid); stroke-width:1.6;}
+  .corner-text{font-family:var(--mono); font-size:20px; font-weight:800; fill:var(--solid);}
+  .corner-note{font-size:10.5px; font-weight:700; fill:var(--muted);}
+  .pause-note{font-size:12.5px; font-weight:700; fill:var(--red-dark);
+              paint-order:stroke; stroke:#fff; stroke-width:3.6px; stroke-linejoin:round;}
+  .pause-tick{stroke:var(--red); stroke-width:2; stroke-linecap:round;}
+  .tape{fill:#f4d160; opacity:.34;}
+
+  .legend{list-style:none; margin:15px 2px 0; padding:0; display:flex; flex-wrap:wrap; gap:10px 22px; font-size:13px; color:var(--muted);}
+  .legend li{display:flex; align-items:center; gap:8px;}
+  .legend svg{flex:0 0 auto;}
+  .legend b{color:var(--ink); font-weight:700;}
+  .legend .mono{font-family:var(--mono);}
+
+  /* ---- 右侧面板 ---- */
+  .panel{position:sticky; top:18px;}
+  @media (max-width:1079px){ .panel{position:static;} }
+  .formula{background:#f8fafc; border:1px solid #e6eaf1; border-radius:12px; padding:12px 14px; font-size:13.2px;}
+  .formula .row{display:flex; justify-content:space-between; gap:10px; padding:2.5px 0;}
+  .formula .row + .row{border-top:1px dashed #e4e9f1;}
+  .formula .k{color:var(--muted);}
+  .formula .v{font-family:var(--mono); font-weight:700; text-align:right;}
+  .formula .v.hl-solid{color:var(--solid);}
+  .formula .v.hl-hollow{color:var(--hollow);}
+  .steps{margin:14px 0 4px; padding-left:21px; font-size:13.4px;}
+  .steps li{margin:7px 0;}
+  .steps li::marker{color:var(--solid); font-weight:800;}
+
+  table.dist-table{width:100%; border-collapse:collapse; font-size:12.8px; margin:12px 0 4px;}
+  .dist-table th,.dist-table td{border-bottom:1px solid #e8ecf2; padding:7px 8px; text-align:left; vertical-align:middle;}
+  .dist-table th{color:var(--faint); font-weight:700; background:#f8fafc; font-size:12px;}
+  .dist-table td.num,.dist-table th.num{text-align:right; font-family:var(--mono); white-space:nowrap;}
+  .dist-table tr.best td{background:#f0fdf4;}
+  .dist-table tr.best td:first-child{border-radius:8px 0 0 8px;}
+  .dist-table tr.best td:last-child{border-radius:0 8px 8px 0;}
+  .pill{display:inline-block; padding:1.5px 9px; border-radius:999px; font-size:11.5px; font-weight:800; white-space:nowrap;}
+  .pill.best{background:#dcfce7; color:var(--ok);}
+  .pill.no{background:#fdecec; color:var(--bad);}
+  .pill.info{background:#e8eef9; color:#2b5a9c;}
+
+  .tolerance{border-left:4px solid var(--ok); background:var(--ok-bg); border-radius:0 10px 10px 0; padding:10px 13px; font-size:13px; margin:12px 0 0;}
+  .tolerance code{font-family:var(--mono); font-weight:700;}
+
+  .live-checks{margin-top:14px; border-top:1px solid #eef1f6; padding-top:8px;}
+  .check-row{display:flex; gap:9px; align-items:flex-start; font-size:12.8px; padding:6px 0; border-bottom:1px dashed #e9edf4;}
+  .check-row:last-child{border-bottom:none;}
+  .check-icon{flex:0 0 auto; width:19px; height:19px; border-radius:50%; color:#fff; font-size:11px; font-weight:800; text-align:center; line-height:19px; background:var(--ok); margin-top:1px;}
+  .check-row.fail .check-icon{background:var(--bad);}
+  .check-body{min-width:0;}
+  .check-name{font-weight:700;}
+  .check-detail{display:block; color:var(--faint); font-family:var(--mono); font-size:11.3px; overflow-wrap:anywhere;}
+  .lib-crosscheck{margin-top:12px; font-size:12.3px; color:var(--muted); background:#f8fafc; border:1px dashed #cfd8e6; border-radius:10px; padding:10px 13px;}
+  .lib-crosscheck .lib-title{font-weight:800; color:var(--ink); display:block; margin-bottom:3px;}
+  .lib-crosscheck.ok{border-style:solid; border-color:#b7e4c7; background:var(--ok-bg);}
+  .verdict{margin-top:14px; border-radius:12px; padding:13px 15px; font-weight:800; font-size:14.5px; text-align:center; line-height:1.5;}
+  .verdict[data-pass="pending"]{background:#eef2f7; color:var(--muted); border:1px solid #dde4ee;}
+  .verdict[data-pass="true"]{background:var(--ok-bg); color:var(--ok); border:1px solid #b7e4c7;}
+  .verdict[data-pass="false"]{background:var(--bad-bg); color:var(--bad); border:1px solid #f3c2c2;}
+
+  .notes{margin-top:20px;}
+  .conclusions{margin:12px 0 0; padding:0; list-style:none; display:grid; gap:10px; grid-template-columns:1fr;}
+  @media (min-width:900px){ .conclusions{grid-template-columns:1fr 1fr;} .conclusions li:last-child{grid-column:1 / -1;} }
+  .conclusions li{position:relative; background:#fafaf7; border:1px solid #ece7da; border-radius:12px; padding:11px 14px 11px 40px; font-size:13.6px; color:#33404f;}
+  .conclusions li::before{
+    content:""; position:absolute; left:14px; top:14px; width:14px; height:14px; border-radius:50%;
+    background:var(--solid); box-shadow:0 0 0 4px rgba(20,24,31,.08);
+  }
+  .conclusions li.hollow::before{background:#fff; border:2px solid var(--hollow); box-shadow:none; width:12px; height:12px;}
+  .conclusions code{font-family:var(--mono); font-size:12.5px; background:#f1ede1; padding:1px 6px; border-radius:5px;}
+  footer.page-foot{margin-top:26px; text-align:center; color:var(--faint); font-size:12.3px;}
+  footer.page-foot code{font-family:var(--mono);}
+
+  @media print{
+    body{background:#fff;}
+    .page{max-width:none; padding:0;}
+    .card,.conclusions li{box-shadow:none; break-inside:avoid;}
+    .panel{position:static;}
+    .layout{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-header">
+    <p class="eyebrow">stance-gap-lab · 第二遍排练的站位核对</p>
+    <h1>中间两人几乎叠在一起：最近一对 (3,3) 与 (3.4,3.2)，间距 <span class="mono">0.4472</span></h1>
+    <p class="lede">
+      场上钉了七个站位，横纵坐标依次为 <strong>(0,0)</strong>、<strong>(6,1)</strong>、<strong>(1,5)</strong>、
+      <strong>(7,6)</strong>、<strong>(3,3)</strong>、<strong>(3.4,3.2)</strong>、<strong>(8,2)</strong>。
+      贴得最近的是中间这一对 <span class="short">(3,3)</span> 与 <span class="short">(3.4,3.2)</span>：
+      横着差 <b>0.4</b>、竖着差 <b>0.2</b>，开方后距离 <span class="short">0.4472</span>，图上只在实心两点中间连一条短线。
+      下一近的是 <span class="far">(6,1)</span> 与 <span class="far">(8,2)</span>（<b>2.2361</b>），再近的是 (1,5) 到 (3,3)（<b>2.8284</b>），
+      都长过 0.4472；<b>0,0</b> 离谁都更远，不参与这一对。
+    </p>
+  </header>
+
+  <main class="layout">
+    <section class="card diagram-card" aria-labelledby="diagram-title">
+      <div class="card-head">
+        <h2 id="diagram-title">站位图（数学坐标：x 向右、y 向上）</h2>
+        <span class="tag">七点 · 只连最近一对 · 短线只出现一次</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg id="stage-svg" viewBox="0 0 880 600" role="img"
+             aria-labelledby="svg-title svg-desc" xmlns="http://www.w3.org/2000/svg">
+          <title id="svg-title">排练站位核对图：七个站位，最近一对 (3,3) 与 (3.4,3.2) 用实心并连一条 0.4472 的短线</title>
+          <desc id="svg-desc">七个站位为 (0,0)、(6,1)、(1,5)、(7,6)、(3,3)、(3.4,3.2)、(8,2)。最近的一对 (3,3) 与 (3.4,3.2) 画成实心圆点，中间连一条直线段并标注长度 0.4472；(6,1) 与 (8,2) 画成空心圆点，它们中间不连这条最短线。全部站位都在场内，任意两脚都比这一对远。</desc>
+          <defs>
+            <pattern id="stance-grid" x="140" y="108" width="72" height="72" patternUnits="userSpaceOnUse">
+              <path d="M72 0 H0 V72" fill="none" stroke="#e9edf3" stroke-width="1"></path>
+            </pattern>
+          </defs>
+
+          <!-- 场地背景与网格（数学坐标整数位对齐，sx = 140 + 72x，sy = 540 − 72y） -->
+          <rect class="field-fill" x="110" y="78" width="636" height="488" rx="4"></rect>
+          <rect x="110" y="78" width="636" height="488" fill="url(#stance-grid)"></rect>
+          <rect class="field-edge" x="110" y="78" width="636" height="488" rx="4"></rect>
+
+          <!-- 胶带（黄色）与停排提示：两人站在同一块胶带旁边 -->
+          <rect class="tape" x="340" y="296" width="58" height="40" rx="3"></rect>
+          <g id="pause-mark" data-role="pause">
+            <path class="pause-tick" d="M402 296 L410 288"></path>
+            <text class="pause-note" x="404" y="282">第二遍停在这里</text>
+          </g>
+
+          <!-- 七个站位：普通三个（灰色方点） -->
+          <g class="stance neutral" data-role="neutral" data-math-x="0" data-math-y="0" id="stance-0-0">
+            <title>站位 (0,0)：西南角进场的第一脚，离最近一对更远</title>
+            <rect x="135" y="535" width="10" height="10" transform="rotate(45 140 540)" fill="#64748b" stroke="#ffffff" stroke-width="1.6"></rect>
+          </g>
+          <g class="stance neutral" data-role="neutral" data-math-x="1" data-math-y="5" id="stance-1-5">
+            <title>站位 (1,5)：北边隔开站</title>
+            <rect x="207" y="175" width="10" height="10" transform="rotate(45 212 180)" fill="#64748b" stroke="#ffffff" stroke-width="1.6"></rect>
+          </g>
+          <g class="stance neutral" data-role="neutral" data-math-x="7" data-math-y="6" id="stance-7-6">
+            <title>站位 (7,6)：北边隔开站</title>
+            <rect x="639" y="103" width="10" height="10" transform="rotate(45 644 108)" fill="#64748b" stroke="#ffffff" stroke-width="1.6"></rect>
+          </g>
+
+          <!-- 空心两个：(6,1) 与 (8,2)，中间不画最短线 -->
+          <circle class="stance hollow" id="stance-6-1" data-role="hollow" data-math-x="6" data-math-y="1"
+                  cx="572" cy="468" r="7" fill="#ffffff" stroke="#1d4ed8" stroke-width="2.4">
+            <title>空心站位 (6,1)：与 (8,2) 的 2.2361 不是最近一对，不连最短线</title>
+          </circle>
+          <circle class="stance hollow" id="stance-8-2" data-role="hollow" data-math-x="8" data-math-y="2"
+                  cx="716" cy="396" r="7" fill="#ffffff" stroke="#1d4ed8" stroke-width="2.4">
+            <title>空心站位 (8,2)：与 (6,1) 的 2.2361 不是最近一对，不连最短线</title>
+          </circle>
+
+          <!-- 实心两个：最近的一对 (3,3) 与 (3.4,3.2) -->
+          <circle class="stance solid" id="stance-3-3" data-role="solid" data-math-x="3" data-math-y="3"
+                  cx="356" cy="324" r="7" fill="#14181f" stroke="#ffffff" stroke-width="2">
+            <title>实心站位 (3,3)：最近一对的起点</title>
+          </circle>
+          <circle class="stance solid" id="stance-3-4-3-2" data-role="solid" data-math-x="3.4" data-math-y="3.2"
+                  cx="384.8" cy="309.6" r="7" fill="#14181f" stroke="#ffffff" stroke-width="2">
+            <title>实心站位 (3.4,3.2)：最近一对的终点</title>
+          </circle>
+
+          <!-- 坐标标注 -->
+          <text class="coord" x="154" y="530">(0,0)</text>
+          <text class="coord" x="212" y="166" text-anchor="middle">(1,5)</text>
+          <text class="coord" x="656" y="112">(7,6)</text>
+          <text class="coord coord-hollow" x="572" y="494" text-anchor="middle">(6,1)</text>
+          <text class="coord coord-hollow" x="728" y="400">(8,2)</text>
+          <text class="coord coord-solid" x="344" y="330" text-anchor="end">(3,3)</text>
+          <text class="coord coord-solid" x="404" y="314">(3.4,3.2)</text>
+
+          <!-- 最近的一对：全场唯一的一条站位连线（直线），长度标在线上 -->
+          <line id="nearest-gap" class="gap-link" data-role="nearest-link"
+                data-from="3,3" data-to="3.4,3.2" data-length="0.4472" data-length-exact="0.4472135954999579"
+                x1="356" y1="324" x2="384.8" y2="309.6"
+                stroke="#14181f" stroke-width="3" stroke-linecap="round"></line>
+          <text id="gap-length" class="gap-length" data-for="nearest-gap" x="370" y="286" text-anchor="middle">0.4472</text>
+
+          <!-- 页面角落的最近间距读数 -->
+          <g id="corner-value" data-role="corner-value" data-value="0.4472">
+            <rect class="corner-chip" x="628" y="14" width="236" height="54" rx="10"></rect>
+            <text class="corner-text" x="746" y="39" text-anchor="middle">0.4472</text>
+            <text class="corner-note" x="746" y="56" text-anchor="middle">最近一对间距 · (3,3)–(3.4,3.2)</text>
+          </g>
+
+          <text class="axis-note" x="700" y="586">x →</text>
+          <text class="axis-note" x="98" y="112" text-anchor="end">y ↑</text>
+        </svg>
+      </div>
+
+      <ul class="legend" aria-label="图例">
+        <li>
+          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="#14181f" stroke="#fff" stroke-width="1.6"></circle>
+          </svg>
+          <span><b>实心圆点</b>：最近的一对 <span class="mono">(3,3)</span> 与 <span class="mono">(3.4,3.2)</span></span>
+        </li>
+        <li>
+          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="#fff" stroke="#1d4ed8" stroke-width="2.2"></circle>
+          </svg>
+          <span><b>空心圆点</b>：<span class="mono">(6,1)</span> 与 <span class="mono">(8,2)</span>，两点之间不画最短线</span>
+        </li>
+        <li>
+          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+            <rect x="6.5" y="6.5" width="9" height="9" transform="rotate(45 11 11)" fill="#64748b" stroke="#fff" stroke-width="1.2"></rect>
+          </svg>
+          <span><b>灰色方点</b>：其余站位 <span class="mono">(0,0)</span>、<span class="mono">(1,5)</span>、<span class="mono">(7,6)</span></span>
+        </li>
+        <li>
+          <svg width="26" height="14" viewBox="0 0 26 14" aria-hidden="true">
+            <rect x="2" y="6" width="22" height="2.4" rx="1.2" fill="#14181f"></rect>
+          </svg>
+          <span><b>短线</b>：只出现一次，两端就是两个实心点，长度 <span class="mono">0.4472</span></span>
+        </li>
+      </ul>
+    </section>
+
+    <aside class="card panel" aria-labelledby="panel-title">
+      <h2 id="panel-title">最近一对与距离核对</h2>
+
+      <div class="formula" aria-label="两点距离计算">
+        <div class="row"><span class="k">最近一对</span><span class="v hl-solid">(3,3) – (3.4,3.2)</span></div>
+        <div class="row"><span class="k">横着差 Δx</span><span class="v">3.4 − 3 = 0.4</span></div>
+        <div class="row"><span class="k">竖着差 Δy</span><span class="v">3.2 − 3 = 0.2</span></div>
+        <div class="row"><span class="k">开方</span><span class="v">sqrt(0.4² + 0.2²)</span></div>
+        <div class="row"><span class="k">距离（四位小数）</span><span class="v hl-solid">0.4472</span></div>
+        <div class="row"><span class="k">下一近 (6,1) – (8,2)</span><span class="v hl-hollow">2.2361</span></div>
+        <div class="row"><span class="k">(1,5) – (3,3)</span><span class="v">2.8284</span></div>
+        <div class="row"><span class="k">(0,0) – (3,3)</span><span class="v">4.2426（更远，不参与）</span></div>
+      </div>
+
+      <table class="dist-table" id="pair-table" aria-label="21 对站位距离（按远近排序）">
+        <thead>
+          <tr><th>站位对</th><th class="num">距离</th><th>判定</th></tr>
+        </thead>
+        <tbody>
+          <tr class="best">
+            <td>(3,3) – (3.4,3.2)</td>
+            <td class="num">0.4472</td>
+            <td><span class="pill best">最近 · 连线</span></td>
+          </tr>
+          <tr>
+            <td>(6,1) – (8,2)</td>
+            <td class="num">2.2361</td>
+            <td><span class="pill info">第二近 · 空心不连</span></td>
+          </tr>
+          <tr>
+            <td>(1,5) – (3,3)</td>
+            <td class="num">2.8284</td>
+            <td><span class="pill no">较远</span></td>
+          </tr>
+          <tr>
+            <td>(1,5) – (3.4,3.2)</td>
+            <td class="num">3.0000</td>
+            <td><span class="pill no">较远</span></td>
+          </tr>
+          <tr>
+            <td>(6,1) – (3.4,3.2)</td>
+            <td class="num">3.4059</td>
+            <td><span class="pill no">较远</span></td>
+          </tr>
+          <tr>
+            <td>(6,1) – (3,3)</td>
+            <td class="num">3.6056</td>
+            <td><span class="pill no">较远</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="table-note" id="pair-table-note">
+        共 21 对；表内为前 6 对，其余 15 对更远（4.1231–9.2195）。只有 0.4472 这一对会被连起来。
+      </p>
+
+      <div class="tolerance">
+        最近就是这一对：0.4472 比第二近的 2.2361 短 <code>1.7889</code>，比 (1,5)–(3,3) 的 2.8284 短 <code>2.3812</code>；
+        四位小数与精确值的偏差 <code>&lt; 0.0001</code>，远小于千分之一。下一对已超过两尺，中间这一对半步都不到。
+      </div>
+
+      <div id="live-checks" class="live-checks" aria-live="polite"></div>
+      <div id="lib-crosscheck" class="lib-crosscheck">
+        <span class="lib-title">仓库几何库复算（dist/main.umd.js · floorSpanLab）</span>
+        正在调用本工作区自带构建产物复算 21 对距离与旧圆弧面不变量…
+      </div>
+
+      <div id="verdict-banner" class="verdict" data-pass="pending" role="status">正在自检…</div>
+    </aside>
+  </main>
+
+  <section class="card notes" aria-labelledby="notes-title">
+    <h2 id="notes-title">连线与站位结论</h2>
+    <ul class="conclusions">
+      <li><code>(3,3)</code> 与 <code>(3.4,3.2)</code> 横差 0.4、竖差 0.2，开方 0.4472，是全场 21 对里唯一的一对；实心两点中间那条线就是它，长度标在线上。</li>
+      <li class="hollow"><code>(6,1)</code> 与 <code>(8,2)</code> 画成空心，距离 2.2361；它们中间<b>不</b>画这条最短线。真要连上，那条线要标 2.2361，而且比中间短线长得多、不会盖过它。</li>
+      <li><code>(1,5)</code> 到 <code>(3,3)</code> 要跨 2.8284，人走过去要两步；中间这一对半步都不到。西南角的 <code>(0,0)</code> 离 <code>(3,3)</code> 有 4.2426，进场的人不会和中间这一对抢位置。</li>
+      <li>第二遍停排时，两人站在同一块胶带旁边、肩差点碰到；图上把这对实心点和那条短线画在胶带位置，其余五个站位原样留着。</li>
+      <li>库里的旧圆弧面（圆心 <code>(-3,-3)</code>、半径 <code>1.5</code>、面积 <code>2.25π</code>）在并 / 交 / 差之后圆心、半径与面积不变，旧直边多边形面积仍是记录里的 16。</li>
+    </ul>
+  </section>
+
+  <footer class="page-foot">
+    stance-gap-lab 工作区 · 本页为排练站位核对页面 · 独立复算：<code>node scripts/verify-stance-gap.cjs</code>
+  </footer>
+</div>
+
+<script type="application/json" id="stance-gap-spec">
+{
+  "stances": [
+    {"id": "entry-southwest", "point": [0, 0], "role": "neutral"},
+    {"id": "east-near", "point": [6, 1], "role": "hollow"},
+    {"id": "north-west", "point": [1, 5], "role": "neutral"},
+    {"id": "north-east", "point": [7, 6], "role": "neutral"},
+    {"id": "packed-a", "point": [3, 3], "role": "solid"},
+    {"id": "packed-b", "point": [3.4, 3.2], "role": "solid"},
+    {"id": "east-far", "point": [8, 2], "role": "hollow"}
+  ],
+  "nearest": {"pair": [[3, 3], [3.4, 3.2]], "distanceRounded": "0.4472"},
+  "second": {"pair": [[6, 1], [8, 2]], "distanceRounded": "2.2361"},
+  "checkPair": {"pair": [[1, 5], [3, 3]], "distanceRounded": "2.8284"},
+  "entryPair": {"pair": [[0, 0], [3, 3]], "distanceRounded": "4.2426"},
+  "tolerance": 0.001,
+  "onlyOneLink": true,
+  "cornerValue": "0.4472"
+}
+</script>
+
+<script src="./stance-gap/geometry.js"></script>
+<script src="./dist/main.umd.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 与 SVG 硬编码坐标一致的数学→屏幕映射 ----------
+     屏幕坐标：sx(x) = 140 + x*72 ; sy(y) = 540 - y*72            */
+  var MAP = { S: 72, MX: 140, MY: 540 };
+  function sx(x) { return MAP.MX + x * MAP.S; }
+  function sy(y) { return MAP.MY - y * MAP.S; }
+  function approx(a, b, eps) { return Math.abs(a - b) <= (eps || 1e-9); }
+
+  var Lab = window.StanceGap;
+  var report = Lab.evaluateAll();
+  var rows = [];
+  function check(name, ok, detail) { rows.push({ name: name, ok: !!ok, detail: detail || '' }); }
+
+  /* ---------- 同源几何自检（21 对全量排序） ---------- */
+  check('七个站位，按念站位的顺序：0,0 / 6,1 / 1,5 / 7,6 / 3,3 / 3.4,3.2 / 8,2',
+    report.stances.length === 7 &&
+    report.stances.map(function (s) { return s.point.join(','); }).join(' / ') === '0,0 / 6,1 / 1,5 / 7,6 / 3,3 / 3.4,3.2 / 8,2',
+    report.stances.map(function (s) { return s.point.join(','); }).join(' / '));
+  check('最近一对是 (3,3) 与 (3.4,3.2)，距离 0.4472',
+    report.nearest.ids.join(',') === 'packed-a,packed-b' && report.nearest.rounded === '0.4472',
+    report.nearest.ids.join('–') + ' · ' + report.nearest.rounded);
+  check('横差 0.4、竖差 0.2，开方即 0.447213…',
+    Math.abs(Math.abs(3.4 - 3) - 0.4) < 1e-12 &&
+    Math.abs(Math.abs(3.2 - 3) - 0.2) < 1e-12 &&
+    approx(report.nearest.distance, Math.sqrt(0.4 * 0.4 + 0.2 * 0.2), 1e-12),
+    'sqrt(0.4²+0.2²) = ' + report.nearest.distance);
+  check('第二近 (6,1)–(8,2) = 2.2361，第三 (1,5)–(3,3) = 2.8284',
+    report.pairs[1].rounded === '2.2361' && report.pairs[2].rounded === '2.8284',
+    report.pairs.slice(0, 3).map(function (p) { return p.rounded; }).join(' / '));
+  check('21 对里只有这一对的四位小数是 0.4472',
+    report.pairs.filter(function (p) { return p.rounded === '0.4472'; }).length === 1,
+    '其余最短为 ' + report.pairs[1].rounded);
+  check('第二近明显更远：2.2361 > 0.4472 + 1',
+    report.pairs[1].distance > report.pairs[0].distance + 1,
+    report.pairs[1].distance + ' > ' + (report.pairs[0].distance + 1));
+  check('(0,0) 到 (3,3) = 4.2426，更远，不参与最近一对',
+    report.pairs.reduce(function (found, p) {
+      return found || (p.ids.join(',') === 'entry-southwest,packed-a' && p.rounded === '4.2426');
+    }, false), '4.2426');
+
+  /* ---------- 图面角色：实心 / 空心 / 普通 ---------- */
+  var solids = Array.prototype.slice.call(document.querySelectorAll('.stance[data-role="solid"]'));
+  var hollows = Array.prototype.slice.call(document.querySelectorAll('.stance[data-role="hollow"]'));
+  var neutrals = Array.prototype.slice.call(document.querySelectorAll('.stance[data-role="neutral"]'));
+  var all = Array.prototype.slice.call(document.querySelectorAll('.stance'));
+  check('七个站位都画出来', all.length === 7, '实心 ' + solids.length + ' + 空心 ' + hollows.length + ' + 普通 ' + neutrals.length);
+  check('实心只有两个，正好是 (3,3) 与 (3.4,3.2)',
+    solids.length === 2 &&
+    solids.map(function (s) { return s.getAttribute('data-math-x') + ',' + s.getAttribute('data-math-y'); }).join('|') === '3,3|3.4,3.2',
+    solids.map(function (s) { return '(' + s.getAttribute('data-math-x') + ',' + s.getAttribute('data-math-y') + ')'; }).join(' / '));
+  check('空心只有两个，正好是 (6,1) 与 (8,2)',
+    hollows.length === 2 &&
+    hollows.map(function (s) { return s.getAttribute('data-math-x') + ',' + s.getAttribute('data-math-y'); }).join('|') === '6,1|8,2',
+    hollows.map(function (s) { return '(' + s.getAttribute('data-math-x') + ',' + s.getAttribute('data-math-y') + ')'; }).join(' / '));
+  check('实心圆点是填实心的，空心圆点是白底空心',
+    solids.every(function (s) { return s.getAttribute('fill') === '#14181f'; }) &&
+    hollows.every(function (s) { return s.getAttribute('fill') === '#ffffff'; }),
+    'solid fill=' + solids.map(function (s) { return s.getAttribute('fill'); }).join(',') +
+    '；hollow fill=' + hollows.map(function (s) { return s.getAttribute('fill'); }).join(','));
+  check('其余三个站位留着，不当作最近一对', neutrals.length === 3,
+    neutrals.map(function (s) { return '(' + s.getAttribute('data-math-x') + ',' + s.getAttribute('data-math-y') + ')'; }).join(' / '));
+
+  /* ---------- 短线只出现一次，两端就是实心两点 ---------- */
+  var links = document.querySelectorAll('#stage-svg line[data-role="nearest-link"], #stage-svg .gap-link');
+  check('全场只出现一条站位连线', links.length === 1, 'count=' + links.length);
+  check('所有 line 元素也只有这一条（短线只出现一次）',
+    document.querySelectorAll('line').length === 1,
+    'line count=' + document.querySelectorAll('line').length);
+  var link = links[0];
+  check('短线两端就是 (3,3) 与 (3.4,3.2)',
+    link && link.getAttribute('data-from') === '3,3' && link.getAttribute('data-to') === '3.4,3.2' &&
+    Number(link.getAttribute('x1')) === sx(3) && Number(link.getAttribute('y1')) === sy(3) &&
+    approx(Number(link.getAttribute('x2')), sx(3.4), 1e-9) && approx(Number(link.getAttribute('y2')), sy(3.2), 1e-9),
+    link ? 'from ' + link.getAttribute('x1') + ',' + link.getAttribute('y1') + ' to ' + link.getAttribute('x2') + ',' + link.getAttribute('y2') : 'missing');
+  check('短线标记的长度是 0.4472',
+    link && link.getAttribute('data-length') === '0.4472',
+    link ? link.getAttribute('data-length') : 'missing');
+  var gapLength = document.getElementById('gap-length');
+  check('长度就标在这条短线上（0.4472 贴近短线中点）',
+    gapLength && gapLength.textContent.trim() === '0.4472' &&
+    Math.abs(Number(gapLength.getAttribute('x')) - (sx(3) + sx(3.4)) / 2) < 1 &&
+    Number(gapLength.getAttribute('y')) < (sy(3) + sy(3.2)) / 2,
+    gapLength ? 'label at ' + gapLength.getAttribute('x') + ',' + gapLength.getAttribute('y') : 'missing');
+  check('实心两点中间那条线是全场最短的一对',
+    report.nearest.rounded === '0.4472' && report.pairs[0].ids.join(',') === 'packed-a,packed-b',
+    '0.4472 为 21 对最小值');
+  check('空心的 (6,1) 与 (8,2) 之间没有连线',
+    document.querySelectorAll('#nearest-gap').length === 1 &&
+    links.length === 1,
+    '唯一连线两端为实心点，非空心点');
+
+  /* ---------- 屏幕映射与页角读数 ---------- */
+  var mapOk = all.every(function (s) {
+    var x = Number(s.getAttribute('data-math-x'));
+    var y = Number(s.getAttribute('data-math-y'));
+    var circles = s.matches('circle') ? [s] : Array.prototype.slice.call(s.querySelectorAll('rect'));
+    if (s.matches('circle')) {
+      return approx(Number(s.getAttribute('cx')), sx(x), 1e-9) && approx(Number(s.getAttribute('cy')), sy(y), 1e-9);
+    }
+    var rect = circles[0];
+    if (!rect) return false;
+    var cx = Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2;
+    var cy = Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2;
+    return approx(cx, sx(x), 1e-9) && approx(cy, sy(y), 1e-9);
+  });
+  check('七个站位的图面坐标与数学坐标映射一致（sx = 140 + 72x，sy = 540 − 72y）', mapOk,
+    '例如 (3,3) → (' + sx(3) + ',' + sy(3) + ')，(3.4,3.2) → (' + sx(3.4) + ',' + sy(3.2) + ')');
+  var corner = document.getElementById('corner-value');
+  check('页面角落标上 0.4472',
+    corner && corner.getAttribute('data-value') === '0.4472' &&
+    corner.querySelector('text').textContent.trim() === '0.4472',
+    corner ? corner.getAttribute('data-value') : 'missing');
+
+  renderRows();
+
+  /* ---------- 调用仓库 UMD 几何库独立复算 ---------- */
+  runLibraryCrossCheck();
+
+  /* ---------- 总结横幅 ---------- */
+  var allPass = rows.every(function (r) { return r.ok; });
+  var banner = document.getElementById('verdict-banner');
+  if (banner) {
+    banner.setAttribute('data-pass', allPass ? 'true' : 'false');
+    banner.textContent = allPass
+      ? '✓ 自检全部通过：只连 (3,3)–(3.4,3.2) 这一对，短线长度 0.4472；空心两点之间不连最短线。'
+      : '✗ 有自检项未通过，请查看上方明细。';
+  }
+  window.__STANCE_GAP_REPORT__ = {
+    allPass: allPass, rows: rows.slice(), report: report,
+    nearest: report.nearest.rounded, corner: '0.4472'
+  };
+
+  function renderRows() {
+    var box = document.getElementById('live-checks');
+    if (!box) return;
+    box.innerHTML = '';
+    rows.forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'check-row' + (r.ok ? '' : ' fail');
+      var icon = document.createElement('span');
+      icon.className = 'check-icon';
+      icon.textContent = r.ok ? '✓' : '✕';
+      var body = document.createElement('div');
+      body.className = 'check-body';
+      var name = document.createElement('span');
+      name.className = 'check-name';
+      name.textContent = (r.ok ? '' : '【未通过】') + r.name;
+      var detail = document.createElement('span');
+      detail.className = 'check-detail';
+      detail.textContent = r.detail;
+      body.appendChild(name);
+      body.appendChild(detail);
+      row.appendChild(icon);
+      row.appendChild(body);
+      box.appendChild(row);
+    });
+  }
+
+  function runLibraryCrossCheck() {
+    var box = document.getElementById('lib-crosscheck');
+    var L = window.floorSpanLab;
+    if (!L || !L.point || !L.BooleanOperations) {
+      if (box) {
+        box.textContent = '未加载到 ./dist/main.umd.js（离线直接打开本文件也不影响：上图坐标、距离与本页内置核算全部一致；' +
+          '命令行可运行 node scripts/verify-stance-gap.cjs 用库复算）。';
+      }
+      return;
+    }
+    try {
+      var libPoints = report.stances.map(function (s) { return L.point(s.point[0], s.point[1]); });
+      var best = Infinity, bestPair = null, second = Infinity, secondPair = null;
+      for (var i = 0; i < libPoints.length; i++) {
+        for (var j = i + 1; j < libPoints.length; j++) {
+          var d = libPoints[i].distanceTo(libPoints[j])[0];
+          if (d < best) {
+            second = best; secondPair = bestPair;
+            best = d; bestPair = [i, j];
+          } else if (d < second) {
+            second = d; secondPair = [i, j];
+          }
+        }
+      }
+      var nearestOk = bestPair && bestPair[0] === 4 && bestPair[1] === 5 && best.toFixed(4) === '0.4472';
+      var secondOk = second.toFixed(4) === '2.2361';
+
+      var circlePoly = new L.Polygon();
+      circlePoly.addFace([L.circle(L.point(-3, -3), 1.5).toArc(L.CW)]);
+      var rectPoly = new L.Polygon([
+        L.point(-5, -5), L.point(-1, -5), L.point(-1, -1), L.point(-5, -1)
+      ]);
+      var areaBefore = circlePoly.area();
+      var arcBefore = circlePoly.faces.values().next().value.first.shape;
+      var centerBefore = { x: arcBefore.pc.x, y: arcBefore.pc.y };
+      var radiusBefore = arcBefore.r;
+      var rectAreaBefore = rectPoly.area();
+      L.BooleanOperations.unify(circlePoly, rectPoly);
+      L.BooleanOperations.intersect(circlePoly, rectPoly);
+      L.BooleanOperations.subtract(circlePoly, rectPoly);
+      var arcAfter = circlePoly.faces.values().next().value.first.shape;
+      var invariantOk = Math.abs(circlePoly.area() - areaBefore) < 1e-12 &&
+        Math.abs(arcAfter.pc.x - centerBefore.x) < 1e-12 && Math.abs(arcAfter.pc.y - centerBefore.y) < 1e-12 &&
+        Math.abs(arcAfter.r - radiusBefore) < 1e-12 && Math.abs(rectPoly.area() - rectAreaBefore) < 1e-12;
+
+      check('库复算：21 对距离最近仍是 (3,3)–(3.4,3.2) = 0.4472',
+        nearestOk, 'lib d=' + best + '，第二近 ' + second.toFixed(4));
+      check('库复算：第二近 (6,1)–(8,2) = 2.2361', secondOk, 'lib second=' + second.toFixed(6));
+      check('库复算：并/交/差后旧圆弧面圆心、半径、面积不变，旧矩形面积仍为 16',
+        invariantOk, 'arc area ' + areaBefore + ' → ' + circlePoly.area() + '；rect ' + rectAreaBefore + ' → ' + rectPoly.area());
+      renderRows();
+
+      if (box) {
+        box.className = 'lib-crosscheck ok';
+        box.innerHTML = '<span class="lib-title">✓ 仓库几何库 floorSpanLab 复算通过</span>' +
+          escapeHtml('21 对距离最近：0.4472（第二近 2.2361）。旧圆弧面并/交/差后仍为圆心 (-3,-3)、半径 1.5、面积 2.25π；旧矩形面积仍为 16。');
+      }
+      var nowAll = rows.every(function (r) { return r.ok; });
+      if (banner) {
+        banner.setAttribute('data-pass', nowAll ? 'true' : 'false');
+        banner.textContent = nowAll
+          ? '✓ 自检全部通过：只连 (3,3)–(3.4,3.2) 这一对，短线长度 0.4472；空心两点之间不连最短线。'
+          : '✗ 有自检项未通过，请查看上方明细。';
+      }
+      window.__STANCE_GAP_REPORT__.allPass = nowAll;
+      window.__STANCE_GAP_REPORT__.rows = rows.slice();
+    } catch (err) {
+      if (box) {
+        box.className = 'lib-crosscheck';
+        box.textContent = '库复算执行异常（不影响页面内置结论）：' + (err && err.message ? err.message : err);
+      }
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -20,6 +20,7 @@
   },
   "scripts": {
     "test": "cross-env NODE_ENV=test nyc --reporter=text --reporter=html mocha --recursive",
+    "verify:stance-gap": "node scripts/verify-stance-gap.cjs",
     "build": "rollup -c  --bundleConfigAsCjs"
   },
   "publishConfig": {
